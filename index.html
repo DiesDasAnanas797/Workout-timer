@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Intervall Workout Timer</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0f1117">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Timer">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<style>
+  :root {
+    --bg: #0f1117;
+    --panel: #1a1d27;
+    --panel-2: #232734;
+    --border: #33384a;
+    --text: #e8eaf2;
+    --muted: #8b90a5;
+    --accent: #4f8cff;
+    --exercise: #ff5d5d;
+    --pause: #2fbf71;
+    --danger: #ff3b3b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 16px;
+  }
+  .app { width: 100%; max-width: 560px; }
+  h1 { font-size: 1.3rem; margin-bottom: 16px; letter-spacing: 0.02em; }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .panel h2 {
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  label { font-size: 0.9rem; color: var(--text); }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field small { color: var(--muted); font-size: 0.75rem; }
+
+  input[type="number"], input[type="text"] {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 1rem;
+    width: 90px;
+  }
+  input[type="text"] { width: 100%; }
+
+  button {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-size: 0.9rem;
+    cursor: pointer;
+  }
+  button:hover { background: #2b3040; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.primary:hover { filter: brightness(1.1); }
+  button.danger { color: var(--danger); }
+  button.small { padding: 5px 10px; font-size: 0.8rem; }
+
+  .step-list { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
+  .step {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+  }
+  .step .type-toggle {
+    border: none;
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #fff;
+    min-width: 84px;
+  }
+  .step.exercise .type-toggle { background: var(--exercise); }
+  .step.pause .type-toggle { background: var(--pause); }
+  .step input[type="text"] { flex: 1; min-width: 80px; }
+  .step input[type="number"] { width: 70px; }
+  .step .unit { color: var(--muted); font-size: 0.8rem; }
+  .step .controls { display: flex; gap: 4px; }
+  .step .controls button { padding: 4px 8px; font-size: 0.85rem; line-height: 1; }
+
+  .step-list-empty {
+    color: var(--muted);
+    font-size: 0.9rem;
+    padding: 12px 0;
+    text-align: center;
+  }
+
+  .summary { color: var(--muted); font-size: 0.85rem; margin-top: 8px; line-height: 1.5; }
+
+  /* Timer view */
+  #timer-view { display: none; text-align: center; }
+  #timer-view.active { display: block; }
+  #setup-view.hidden { display: none; }
+
+  .phase-badge {
+    display: inline-block;
+    padding: 6px 18px;
+    border-radius: 999px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    font-size: 0.9rem;
+    color: #fff;
+    margin-bottom: 12px;
+  }
+  .phase-exercise { background: var(--exercise); }
+  .phase-pause { background: var(--pause); }
+  .phase-prepare { background: var(--accent); }
+  .phase-done { background: #555c72; }
+
+  .round-info { color: var(--muted); font-size: 1rem; margin-bottom: 8px; }
+
+  #display {
+    font-size: clamp(5rem, 22vw, 9rem);
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.05;
+    margin: 8px 0 4px;
+  }
+  .exercise-color { color: var(--exercise); }
+  .pause-color { color: var(--pause); }
+  .prepare-color { color: var(--accent); }
+  .done-color { color: var(--text); }
+
+  #current-name { font-size: 1.4rem; font-weight: 600; margin-bottom: 4px; }
+  #next-name { color: var(--muted); font-size: 0.95rem; margin-bottom: 20px; }
+
+  #progress-bar {
+    height: 8px;
+    background: var(--panel-2);
+    border-radius: 999px;
+    overflow: hidden;
+    margin-bottom: 24px;
+  }
+  #progress-fill {
+    height: 100%;
+    width: 0%;
+    background: var(--accent);
+    transition: width 0.2s linear;
+  }
+
+  .timer-buttons { display: flex; gap: 10px; justify-content: center; }
+  .timer-buttons button { padding: 12px 26px; font-size: 1rem; font-weight: 600; }
+
+  #up-next-list {
+    margin-top: 20px;
+    text-align: left;
+    color: var(--muted);
+    font-size: 0.85rem;
+    line-height: 1.6;
+    max-height: 160px;
+    overflow-y: auto;
+  }
+  #up-next-list .up-exercise { color: var(--exercise); }
+  #up-next-list .up-pause { color: var(--pause); }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Setup -->
+  <div id="setup-view">
+    <h1>Intervall Workout Timer</h1>
+
+    <div class="panel">
+      <h2>Allgemein</h2>
+      <div class="row">
+        <div class="field">
+          <label for="rounds">Runden</label>
+          <input type="number" id="rounds" min="1" max="99" value="4">
+        </div>
+        <div class="field">
+          <label for="prep">Vorbereitung (s)</label>
+          <input type="number" id="prep" min="0" max="60" value="10">
+          <small>Countdown vor Start</small>
+        </div>
+        <div class="field">
+          <label for="round-rest">Pause zwischen Runden (s)</label>
+          <input type="number" id="round-rest" min="0" max="600" value="90">
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Schritte pro Runde</h2>
+      <div class="step-list" id="step-list"></div>
+      <div class="row">
+        <button id="add-exercise" class="primary">+ Übung</button>
+        <button id="add-pause">+ Pause</button>
+      </div>
+      <div class="summary" id="summary"></div>
+    </div>
+
+    <button id="start-btn" class="primary" style="width:100%; padding:14px; font-size:1.1rem;">Start</button>
+  </div>
+
+  <!-- Timer -->
+  <div id="timer-view">
+    <span class="phase-badge" id="phase-badge">Übung</span>
+    <div class="round-info" id="round-info">Runde 1 / 4</div>
+    <div id="display" class="exercise-color">20</div>
+    <div id="current-name">Übung 1</div>
+    <div id="next-name">Danach: Übung 2</div>
+    <div id="progress-bar"><div id="progress-fill"></div></div>
+    <div class="timer-buttons">
+      <button id="pause-btn" class="primary">Pause</button>
+      <button id="skip-btn">Überspringen</button>
+      <button id="stop-btn" class="danger">Beenden</button>
+    </div>
+    <div id="up-next-list"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var TYPE_EXERCISE = "exercise";
+  var TYPE_PAUSE = "pause";
+
+  var steps = [
+    { type: TYPE_EXERCISE, name: "Übung 1", seconds: 20 },
+    { type: TYPE_EXERCISE, name: "Übung 2", seconds: 40 },
+    { type: TYPE_EXERCISE, name: "Übung 3", seconds: 10 },
+    { type: TYPE_PAUSE,    name: "Pause",   seconds: 30 },
+    { type: TYPE_EXERCISE, name: "Übung 4", seconds: 60 }
+  ];
+
+  var stepListEl = document.getElementById("step-list");
+  var summaryEl = document.getElementById("summary");
+  var setupView = document.getElementById("setup-view");
+  var timerView = document.getElementById("timer-view");
+
+  var audioCtx = null;
+
+  function defaultName(type) {
+    return type === TYPE_EXERCISE ? "Übung" : "Pause";
+  }
+
+  function fmt(sec) {
+    var m = Math.floor(sec / 60);
+    var s = sec % 60;
+    return m > 0 ? m + ":" + String(s).padStart(2, "0") : String(s);
+  }
+
+  function fmtTotal(sec) {
+    var m = Math.floor(sec / 60);
+    var s = sec % 60;
+    if (m >= 60) {
+      var h = Math.floor(m / 60);
+      return h + " h " + (m % 60) + " min";
+    }
+    if (m <= 0) return s + " s";
+    return m + " min" + (s > 0 ? " " + s + " s" : "");
+  }
+
+  /* ---------- Setup UI ---------- */
+
+  function renderSteps() {
+    stepListEl.innerHTML = "";
+    if (steps.length === 0) {
+      var empty = document.createElement("div");
+      empty.className = "step-list-empty";
+      empty.textContent = "Noch keine Schritte. Füge Übungen oder Pausen hinzu.";
+      stepListEl.appendChild(empty);
+      return;
+    }
+    steps.forEach(function (step, i) {
+      var row = document.createElement("div");
+      row.className = "step " + step.type;
+
+      var toggle = document.createElement("button");
+      toggle.className = "type-toggle";
+      toggle.textContent = step.type === TYPE_EXERCISE ? "Übung" : "Pause";
+      toggle.title = "Typ wechseln";
+      toggle.addEventListener("click", function () {
+        step.type = step.type === TYPE_EXERCISE ? TYPE_PAUSE : TYPE_EXERCISE;
+        if (!step.name || step.name === "Übung" || step.name === "Pause") {
+          step.name = defaultName(step.type);
+        }
+        renderSteps();
+      });
+      row.appendChild(toggle);
+
+      var nameInput = document.createElement("input");
+      nameInput.type = "text";
+      nameInput.value = step.name;
+      nameInput.placeholder = defaultName(step.type);
+      nameInput.addEventListener("input", function () { step.name = nameInput.value; });
+      row.appendChild(nameInput);
+
+      var timeInput = document.createElement("input");
+      timeInput.type = "number";
+      timeInput.min = "1";
+      timeInput.max = "3600";
+      timeInput.value = step.seconds;
+      timeInput.addEventListener("input", function () {
+        var v = parseInt(timeInput.value, 10);
+        step.seconds = isNaN(v) ? 0 : Math.max(1, Math.min(3600, v));
+        updateSummary();
+      });
+      row.appendChild(timeInput);
+
+      var unit = document.createElement("span");
+      unit.className = "unit";
+      unit.textContent = "s";
+      row.appendChild(unit);
+
+      var controls = document.createElement("div");
+      controls.className = "controls";
+
+      var upBtn = document.createElement("button");
+      upBtn.textContent = "↑";
+      upBtn.disabled = i === 0;
+      upBtn.addEventListener("click", function () {
+        var tmp = steps[i - 1];
+        steps[i - 1] = steps[i];
+        steps[i] = tmp;
+        renderSteps();
+      });
+      controls.appendChild(upBtn);
+
+      var downBtn = document.createElement("button");
+      downBtn.textContent = "↓";
+      downBtn.disabled = i === steps.length - 1;
+      downBtn.addEventListener("click", function () {
+        var tmp = steps[i + 1];
+        steps[i + 1] = steps[i];
+        steps[i] = tmp;
+        renderSteps();
+      });
+      controls.appendChild(downBtn);
+
+      var delBtn = document.createElement("button");
+      delBtn.textContent = "✕";
+      delBtn.className = "danger";
+      delBtn.addEventListener("click", function () {
+        steps.splice(i, 1);
+        renderSteps();
+      });
+      controls.appendChild(delBtn);
+
+      row.appendChild(controls);
+      stepListEl.appendChild(row);
+    });
+    updateSummary();
+  }
+
+  function readConfig() {
+    var rounds = parseInt(document.getElementById("rounds").value, 10);
+    var prep = parseInt(document.getElementById("prep").value, 10);
+    var roundRest = parseInt(document.getElementById("round-rest").value, 10);
+    return {
+      rounds: isNaN(rounds) ? 1 : Math.max(1, Math.min(99, rounds)),
+      prep: isNaN(prep) ? 0 : Math.max(0, Math.min(60, prep)),
+      roundRest: isNaN(roundRest) ? 0 : Math.max(0, Math.min(600, roundRest))
+    };
+  }
+
+  function updateSummary() {
+    var cfg = readConfig();
+    var perRound = steps.reduce(function (sum, s) { return sum + s.seconds; }, 0);
+    var totalRoundPause = cfg.rounds > 1 ? cfg.roundRest * (cfg.rounds - 1) : 0;
+    var total = cfg.prep + perRound * cfg.rounds + totalRoundPause;
+    var names = steps.map(function (s) {
+      return (s.name || defaultName(s.type)) + " " + s.seconds + "s";
+    }).join(" · ");
+    summaryEl.textContent =
+      "Pro Runde: " + fmt(perRound) + " s · Gesamt: " + fmtTotal(total) +
+      (names ? " · " + names : "");
+  }
+
+  document.getElementById("add-exercise").addEventListener("click", function () {
+    steps.push({ type: TYPE_EXERCISE, name: "Übung " + (steps.filter(function (s) { return s.type === TYPE_EXERCISE; }).length + 1), seconds: 30 });
+    renderSteps();
+  });
+  document.getElementById("add-pause").addEventListener("click", function () {
+    steps.push({ type: TYPE_PAUSE, name: "Pause", seconds: 30 });
+    renderSteps();
+  });
+  ["rounds", "prep", "round-rest"].forEach(function (id) {
+    document.getElementById(id).addEventListener("input", updateSummary);
+  });
+
+  /* ---------- Sound ---------- */
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) audioCtx = new Ctx();
+    }
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+  }
+
+  function beep(freq, duration, when) {
+    if (!audioCtx) return;
+    var t = audioCtx.currentTime + (when || 0);
+    var osc = audioCtx.createOscillator();
+    var gain = audioCtx.createGain();
+    osc.type = "sine";
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.35, t + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(t);
+    osc.stop(t + duration + 0.05);
+  }
+
+  function tick() { beep(880, 0.12); }
+  function phaseEnd() { beep(660, 0.15); beep(880, 0.2, 0.18); }
+  function finishSound() {
+    beep(880, 0.15);
+    beep(1100, 0.15, 0.2);
+    beep(1400, 0.35, 0.4);
+  }
+
+  /* ---------- Timer engine ---------- */
+
+  var queue = [];      // {type:'exercise'|'pause'|'prepare'|'roundRest', name, seconds, round, total}
+  var idx = 0;
+  var remaining = 0;
+  var running = false;
+  var lastTs = null;
+  var rafId = null;
+  var lastBeepSecond = null;
+
+  function buildQueue(cfg) {
+    queue = [];
+    if (cfg.prep > 0) {
+      queue.push({ type: "prepare", name: "Bereit machen", seconds: cfg.prep });
+    }
+    for (var r = 1; r <= cfg.rounds; r++) {
+      steps.forEach(function (s) {
+        if (s.seconds > 0) {
+          queue.push({ type: s.type, name: s.name || defaultName(s.type), seconds: s.seconds, round: r });
+        }
+      });
+      if (r < cfg.rounds && cfg.roundRest > 0) {
+        queue.push({ type: "pause", name: "Pause zwischen Runden", seconds: cfg.roundRest, round: r });
+      }
+    }
+  }
+
+  var phaseBadge = document.getElementById("phase-badge");
+  var roundInfo = document.getElementById("round-info");
+  var display = document.getElementById("display");
+  var currentName = document.getElementById("current-name");
+  var nextName = document.getElementById("next-name");
+  var progressFill = document.getElementById("progress-fill");
+  var upNextList = document.getElementById("up-next-list");
+  var pauseBtn = document.getElementById("pause-btn");
+
+  function typeLabel(type) {
+    if (type === TYPE_EXERCISE) return "Übung";
+    if (type === TYPE_PAUSE) return "Pause";
+    if (type === "prepare") return "Vorbereitung";
+    return "";
+  }
+
+  function colorClass(type) {
+    if (type === TYPE_EXERCISE) return "exercise-color";
+    if (type === TYPE_PAUSE) return "pause-color";
+    if (type === "prepare") return "prepare-color";
+    return "done-color";
+  }
+
+  function badgeClass(type) {
+    if (type === TYPE_EXERCISE) return "phase-exercise";
+    if (type === TYPE_PAUSE) return "phase-pause";
+    if (type === "prepare") return "phase-prepare";
+    return "phase-done";
+  }
+
+  function render() {
+    var item = queue[idx];
+    if (!item) return;
+    phaseBadge.textContent = typeLabel(item.type);
+    phaseBadge.className = "phase-badge " + badgeClass(item.type);
+    display.className = colorClass(item.type);
+    display.textContent = fmt(remaining);
+    currentName.textContent = item.name;
+    var roundTxt = item.round ? "Runde " + item.round + " / " + cfg.rounds : "Start gleich";
+    roundInfo.textContent = roundTxt;
+
+    var nxt = queue[idx + 1];
+    if (nxt) {
+      nextName.textContent = "Danach: " + nxt.name + " (" + nxt.seconds + "s)";
+    } else {
+      nextName.textContent = "Letzter Schritt";
+    }
+
+    var pct = item.seconds > 0 ? ((item.seconds - remaining) / item.seconds) * 100 : 100;
+    progressFill.style.width = Math.min(100, Math.max(0, pct)) + "%";
+
+    var upcoming = [];
+    for (var i = idx + 1; i < Math.min(idx + 6, queue.length); i++) {
+      upcoming.push('<span class="' + (queue[i].type === TYPE_PAUSE ? "up-pause" : "up-exercise") + '">' +
+        queue[i].name + " " + queue[i].seconds + "s</span>");
+    }
+    upNextList.innerHTML = upcoming.length
+      ? "Als nächstes:<br>" + upcoming.join("<br>")
+      : "";
+  }
+
+  function loop(ts) {
+    if (!running) return;
+    if (lastTs === null) lastTs = ts;
+    var delta = (ts - lastTs) / 1000;
+    if (delta >= 1) {
+      var elapsed = Math.floor(delta);
+      lastTs = ts;
+      remaining -= elapsed;
+      if (remaining <= 3 && remaining > 0 && remaining !== lastBeepSecond) {
+        lastBeepSecond = remaining;
+        tick();
+      }
+      if (remaining <= 0) {
+        phaseEnd();
+        idx++;
+        if (idx >= queue.length) {
+          finish();
+          return;
+        }
+        remaining = queue[idx].seconds;
+        lastBeepSecond = null;
+      }
+      render();
+    }
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function finish() {
+    running = false;
+    releaseWakeLock();
+    idx = queue.length;
+    remaining = 0;
+    phaseBadge.textContent = "Fertig!";
+    phaseBadge.className = "phase-badge phase-done";
+    display.className = "done-color";
+    display.textContent = "🎉";
+    currentName.textContent = "Workout abgeschlossen";
+    nextName.textContent = "";
+    roundInfo.textContent = "";
+    progressFill.style.width = "100%";
+    upNextList.innerHTML = "";
+    pauseBtn.textContent = "Start";
+    finishSound();
+  }
+
+  var cfg = null;
+
+  document.getElementById("start-btn").addEventListener("click", function () {
+    if (steps.length === 0) return;
+    ensureAudio();
+    cfg = readConfig();
+    buildQueue(cfg);
+    if (queue.length === 0) return;
+    idx = 0;
+    remaining = queue[0].seconds;
+    lastBeepSecond = null;
+    running = true;
+    lastTs = null;
+    setupView.classList.add("hidden");
+    timerView.classList.add("active");
+    pauseBtn.textContent = "Pause";
+    requestWakeLock();
+    render();
+    rafId = requestAnimationFrame(loop);
+  });
+
+  pauseBtn.addEventListener("click", function () {
+    if (idx >= queue.length) {
+      // After finish: restart
+      document.getElementById("start-btn").click();
+      return;
+    }
+    running = !running;
+    if (running) {
+      lastTs = null;
+      requestWakeLock();
+      rafId = requestAnimationFrame(loop);
+    } else {
+      cancelAnimationFrame(rafId);
+      releaseWakeLock();
+      pauseBtn.textContent = "Weiter";
+    }
+    if (running) pauseBtn.textContent = "Pause";
+  });
+
+  document.getElementById("skip-btn").addEventListener("click", function () {
+    if (idx >= queue.length) return;
+    phaseEnd();
+    idx++;
+    if (idx >= queue.length) {
+      finish();
+      return;
+    }
+    remaining = queue[idx].seconds;
+    lastBeepSecond = null;
+    render();
+  });
+
+  document.getElementById("stop-btn").addEventListener("click", function () {
+    running = false;
+    cancelAnimationFrame(rafId);
+    releaseWakeLock();
+    timerView.classList.remove("active");
+    setupView.classList.remove("hidden");
+  });
+
+  /* ---------- Service Worker (PWA) ---------- */
+
+  if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {
+    navigator.serviceWorker.register("sw.js").catch(function () {});
+  }
+
+  /* ---------- Bildschirm wachhalten ---------- */
+
+  var wakeLock = null;
+
+  function requestWakeLock() {
+    if (!("wakeLock" in navigator)) return;
+    navigator.wakeLock.request("screen").then(function (lock) {
+      wakeLock = lock;
+      wakeLock.addEventListener("release", function () { wakeLock = null; });
+    }).catch(function () {});
+  }
+
+  function releaseWakeLock() {
+    if (wakeLock) {
+      wakeLock.release().catch(function () {});
+      wakeLock = null;
+    }
+  }
+
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible" && running) requestWakeLock();
+  });
+
+  renderSteps();
+})();
+</script>
+</body>
+</html>
