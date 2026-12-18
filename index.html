@@ -2,8 +2,16 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Intervall Workout Timer</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0f1117">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Timer">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
 <style>
   :root {
     --bg: #0f1117;
@@ -557,6 +565,7 @@
 
   function finish() {
     running = false;
+    releaseWakeLock();
     idx = queue.length;
     remaining = 0;
     phaseBadge.textContent = "Fertig!";
@@ -588,6 +597,7 @@
     setupView.classList.add("hidden");
     timerView.classList.add("active");
     pauseBtn.textContent = "Pause";
+    requestWakeLock();
     render();
     rafId = requestAnimationFrame(loop);
   });
@@ -601,9 +611,11 @@
     running = !running;
     if (running) {
       lastTs = null;
+      requestWakeLock();
       rafId = requestAnimationFrame(loop);
     } else {
       cancelAnimationFrame(rafId);
+      releaseWakeLock();
       pauseBtn.textContent = "Weiter";
     }
     if (running) pauseBtn.textContent = "Pause";
@@ -625,8 +637,38 @@
   document.getElementById("stop-btn").addEventListener("click", function () {
     running = false;
     cancelAnimationFrame(rafId);
+    releaseWakeLock();
     timerView.classList.remove("active");
     setupView.classList.remove("hidden");
+  });
+
+  /* ---------- Service Worker (PWA) ---------- */
+
+  if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {
+    navigator.serviceWorker.register("sw.js").catch(function () {});
+  }
+
+  /* ---------- Bildschirm wachhalten ---------- */
+
+  var wakeLock = null;
+
+  function requestWakeLock() {
+    if (!("wakeLock" in navigator)) return;
+    navigator.wakeLock.request("screen").then(function (lock) {
+      wakeLock = lock;
+      wakeLock.addEventListener("release", function () { wakeLock = null; });
+    }).catch(function () {});
+  }
+
+  function releaseWakeLock() {
+    if (wakeLock) {
+      wakeLock.release().catch(function () {});
+      wakeLock = null;
+    }
+  }
+
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible" && running) requestWakeLock();
   });
 
   renderSteps();
