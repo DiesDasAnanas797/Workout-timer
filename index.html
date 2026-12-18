@@ -142,7 +142,7 @@ button.small { padding: 6px 12px; font-size: 0.85rem; min-height: 40px; }
 .step input[type="text"] { flex: 1; min-width: 90px; }
 .step input[type="number"] { width: 76px; flex: 0 0 auto; }
 .step .unit { color: var(--muted); font-size: 0.8rem; }
-.step .controls { display: flex; gap: 5px; }
+.step .controls { display: flex; gap: 5px; margin-left: auto; }
 .step .controls button {
   padding: 6px 10px;
   font-size: 0.9rem;
@@ -167,8 +167,14 @@ button.small { padding: 6px 12px; font-size: 0.85rem; min-height: 40px; }
   border-radius: 14px;
 }
 
+.exercise-color { color: var(--exercise); }
+.pause-color { color: var(--pause); }
+.prepare-color { color: var(--accent); }
+.done-color { color: var(--text); }
+
 /* Timer view */
 #timer-view { display: none; text-align: center; }
+#setup-view.hidden { display: none; }
 #timer-view.active {
   display: flex;
   flex-direction: column;
@@ -430,7 +436,7 @@ button.small { padding: 6px 12px; font-size: 0.85rem; min-height: 40px; }
       controls.appendChild(downBtn);
 
       var delBtn = document.createElement("button");
-      delBtn.textContent = "✕";
+      delBtn.textContent = "×";
       delBtn.className = "danger";
       delBtn.addEventListener("click", function () {
         steps.splice(i, 1);
